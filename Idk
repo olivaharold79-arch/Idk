@@ -1,0 +1,574 @@
+
+-- BEN'S & FLEX V4
+-- One LocalScript
+-- StarterPlayer > StarterPlayerScripts
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+
+local Player = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+local SelectedPlayer
+local Watching = false
+local Checkpoints = {}
+local ESPObjects = {}
+
+local Settings = {
+    Speed = 16,
+    Jump = 50,
+    FlySpeed = 65,
+    Flying = false,
+    ESP = false,
+    Fullbright = false
+}
+
+local Character, Humanoid, Root
+
+local function GetCharacter()
+    Character = Player.Character or Player.CharacterAdded:Wait()
+    Humanoid = Character:WaitForChild("Humanoid")
+    Root = Character:WaitForChild("HumanoidRootPart")
+end
+
+GetCharacter()
+
+-- GUI
+local old = Player.PlayerGui:FindFirstChild("BensFlexV4")
+if old then old:Destroy() end
+
+local Gui = Instance.new("ScreenGui")
+Gui.Name = "BensFlexV4"
+Gui.ResetOnSpawn = false
+Gui.Parent = Player.PlayerGui
+
+local Main = Instance.new("Frame")
+Main.Size = UDim2.fromOffset(275, 350)
+Main.Position = UDim2.new(0.5, -137, 0.5, -175)
+Main.BackgroundColor3 = Color3.fromRGB(12, 12, 12)
+Main.BorderSizePixel = 0
+Main.Parent = Gui
+
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 9)
+
+local stroke = Instance.new("UIStroke", Main)
+stroke.Color = Color3.fromRGB(220, 220, 220)
+stroke.Thickness = 1
+
+local Header = Instance.new("TextLabel")
+Header.Size = UDim2.new(1, -45, 0, 35)
+Header.Position = UDim2.fromOffset(10, 0)
+Header.BackgroundTransparency = 1
+Header.Text = "BEN'S & FLEX  /  V4"
+Header.TextColor3 = Color3.new(1, 1, 1)
+Header.TextSize = 14
+Header.Font = Enum.Font.GothamBold
+Header.TextXAlignment = Enum.TextXAlignment.Left
+Header.Parent = Main
+
+local Min = Instance.new("TextButton")
+Min.Size = UDim2.fromOffset(30, 27)
+Min.Position = UDim2.new(1, -37, 0, 4)
+Min.Text = "-"
+Min.TextColor3 = Color3.new(1, 1, 1)
+Min.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+Min.Parent = Main
+
+local minimized = false
+Min.MouseButton1Click:Connect(function()
+    minimized = not minimized
+    Main.Size = minimized and UDim2.fromOffset(275, 35)
+        or UDim2.fromOffset(275, 350)
+    Min.Text = minimized and "+" or "-"
+end)
+
+-- Dragging
+local dragging = false
+local dragStart
+local startPos
+
+Header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = Main.Position
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+    or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        Main.Position = UDim2.new(
+            startPos.X.Scale, startPos.X.Offset + delta.X,
+            startPos.Y.Scale, startPos.Y.Offset + delta.Y
+        )
+    end
+end)
+
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)
+
+local Tabs = Instance.new("ScrollingFrame")
+Tabs.Position = UDim2.fromOffset(5, 38)
+Tabs.Size = UDim2.new(1, -10, 0, 30)
+Tabs.BackgroundColor3 = Color3.fromRGB(22, 22, 22)
+Tabs.BorderSizePixel = 0
+Tabs.ScrollBarThickness = 2
+Tabs.ScrollingDirection = Enum.ScrollingDirection.X
+Tabs.AutomaticCanvasSize = Enum.AutomaticSize.X
+Tabs.Parent = Main
+
+local TabLayout = Instance.new("UIListLayout", Tabs)
+TabLayout.FillDirection = Enum.FillDirection.Horizontal
+TabLayout.Padding = UDim.new(0, 3)
+
+local Content = Instance.new("ScrollingFrame")
+Content.Position = UDim2.fromOffset(5, 73)
+Content.Size = UDim2.new(1, -10, 1, -78)
+Content.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
+Content.BorderSizePixel = 0
+Content.ScrollBarThickness = 3
+Content.AutomaticCanvasSize = Enum.AutomaticSize.Y
+Content.Parent = Main
+
+local Layout = Instance.new("UIListLayout", Content)
+Layout.Padding = UDim.new(0, 5)
+
+local Padding = Instance.new("UIPadding", Content)
+Padding.PaddingTop = UDim.new(0, 6)
+Padding.PaddingLeft = UDim.new(0, 6)
+Padding.PaddingRight = UDim.new(0, 6)
+
+local function Clear()
+    for _, v in ipairs(Content:GetChildren()) do
+        if v:IsA("GuiObject") then v:Destroy() end
+    end
+end
+
+local function Label(text)
+    local l = Instance.new("TextLabel")
+    l.Size = UDim2.new(1, -5, 0, 23)
+    l.BackgroundTransparency = 1
+    l.Text = text
+    l.TextColor3 = Color3.fromRGB(190, 190, 190)
+    l.TextSize = 11
+    l.Font = Enum.Font.Gotham
+    l.TextXAlignment = Enum.TextXAlignment.Left
+    l.Parent = Content
+    return l
+end
+
+local function Button(text, callback)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(1, -5, 0, 30)
+    b.BackgroundColor3 = Color3.fromRGB(36, 36, 36)
+    b.BorderSizePixel = 0
+    b.Text = text
+    b.TextColor3 = Color3.new(1, 1, 1)
+    b.TextSize = 11
+    b.Font = Enum.Font.GothamSemibold
+    b.Parent = Content
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 5)
+    b.MouseButton1Click:Connect(callback)
+    return b
+end
+
+-- WATCH SYSTEM
+local watchConnection
+
+local function StopWatch()
+    Watching = false
+    if watchConnection then
+        watchConnection:Disconnect()
+        watchConnection = nil
+    end
+
+    if Humanoid and Humanoid.Parent then
+        workspace.CurrentCamera.CameraSubject = Humanoid
+    end
+end
+
+local function WatchTarget(target)
+    if not target or target == Player then return end
+
+    StopWatch()
+    SelectedPlayer = target
+    Watching = true
+
+    local function Attach()
+        if not Watching or target.Parent ~= Players then return end
+
+        local char = target.Character
+        if not char then return end
+
+        local targetHumanoid = char:FindFirstChildOfClass("Humanoid")
+        if targetHumanoid then
+            workspace.CurrentCamera.CameraSubject = targetHumanoid
+        end
+    end
+
+    Attach()
+
+    watchConnection = target.CharacterAdded:Connect(function(char)
+        local targetHumanoid = char:WaitForChild("Humanoid", 10)
+        if targetHumanoid and Watching then
+            workspace.CurrentCamera.CameraSubject = targetHumanoid
+        end
+    end)
+end
+
+Player.CharacterAdded:Connect(function()
+    task.wait(0.5)
+    GetCharacter()
+    if not Watching then
+        workspace.CurrentCamera.CameraSubject = Humanoid
+    end
+end)
+
+-- TELEPORT ANIMATION
+local teleportBusy = false
+
+local function TeleportTo(target)
+    if teleportBusy or not target then return end
+    if not target.Character then return end
+
+    local targetRoot = target.Character:FindFirstChild("HumanoidRootPart")
+    if not targetRoot then return end
+
+    GetCharacter()
+    teleportBusy = true
+
+    local destination = targetRoot.CFrame * CFrame.new(0, 0, 4)
+
+    local flash = Instance.new("Frame")
+    flash.Size = UDim2.fromScale(1, 1)
+    flash.BackgroundColor3 = Color3.new(0, 0, 0)
+    flash.BackgroundTransparency = 1
+    flash.BorderSizePixel = 0
+    flash.ZIndex = 20
+    flash.Parent = Gui
+
+    local fadeOut = TweenService:Create(
+        flash,
+        TweenInfo.new(0.22),
+        {BackgroundTransparency = 0}
+    )
+
+    fadeOut:Play()
+    fadeOut.Completed:Wait()
+
+    if Root and Root.Parent then
+        Root.CFrame = destination
+    end
+
+    task.wait(0.12)
+
+    local fadeIn = TweenService:Create(
+        flash,
+        TweenInfo.new(0.35),
+        {BackgroundTransparency = 1}
+    )
+
+    fadeIn:Play()
+    fadeIn.Completed:Wait()
+    flash:Destroy()
+
+    teleportBusy = false
+end
+
+-- MOVEMENT
+local function SetSpeed(value)
+    GetCharacter()
+    Settings.Speed = value
+    Humanoid.WalkSpeed = value
+end
+
+local function SetJump(value)
+    GetCharacter()
+    Settings.Jump = value
+    Humanoid.UseJumpPower = true
+    Humanoid.JumpPower = value
+end
+
+-- FLIGHT
+local FlightConnection
+local BodyVelocity
+local BodyGyro
+
+local function StopFlight()
+    Settings.Flying = false
+
+    if FlightConnection then
+        FlightConnection:Disconnect()
+        FlightConnection = nil
+    end
+
+    if BodyVelocity then BodyVelocity:Destroy() BodyVelocity = nil end
+    if BodyGyro then BodyGyro:Destroy() BodyGyro = nil end
+
+    if Humanoid and Humanoid.Parent then
+        Humanoid.PlatformStand = false
+        Humanoid.AutoRotate = true
+    end
+end
+
+local function StartFlight()
+    if Settings.Flying then
+        StopFlight()
+        return
+    end
+
+    GetCharacter()
+    Settings.Flying = true
+    Humanoid.PlatformStand = true
+    Humanoid.AutoRotate = false
+
+    BodyVelocity = Instance.new("BodyVelocity")
+    BodyVelocity.MaxForce = Vector3.new(1e6, 1e6, 1e6)
+    BodyVelocity.Parent = Root
+
+    BodyGyro = Instance.new("BodyGyro")
+    BodyGyro.MaxTorque = Vector3.new(1e6, 1e6, 1e6)
+    BodyGyro.Parent = Root
+
+    FlightConnection = RunService.RenderStepped:Connect(function()
+        if not Root or not Root.Parent then
+            StopFlight()
+            return
+        end
+
+        local cam = workspace.CurrentCamera
+        local move = Humanoid.MoveDirection
+        local vertical = 0
+
+        if UIS:IsKeyDown(Enum.KeyCode.Space) then vertical = 1 end
+        if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then vertical = -1 end
+
+        BodyVelocity.Velocity =
+            move * Settings.FlySpeed + Vector3.new(0, vertical * Settings.FlySpeed, 0)
+
+        local look = cam.CFrame.LookVector
+        BodyGyro.CFrame = CFrame.lookAt(
+            Root.Position,
+            Root.Position + Vector3.new(look.X, 0, look.Z)
+        )
+    end)
+end
+
+-- CHECKPOINTS
+local function AddCheckpoint()
+    GetCharacter()
+
+    local marker = Instance.new("Part")
+    marker.Name = "LocalCheckpoint"
+    marker.Shape = Enum.PartType.Ball
+    marker.Size = Vector3.new(1.3, 1.3, 1.3)
+    marker.Position = Root.Position - Vector3.new(0, 2, 0)
+    marker.Anchored = true
+    marker.CanCollide = false
+    marker.Material = Enum.Material.Neon
+    marker.Color = Color3.fromRGB(255, 220, 0)
+    marker.Parent = workspace
+
+    table.insert(Checkpoints, {
+        Part = marker,
+        Position = Root.Position
+    })
+end
+
+local function DeleteCheckpoints()
+    for _, cp in ipairs(Checkpoints) do
+        if cp.Part then cp.Part:Destroy() end
+    end
+    table.clear(Checkpoints)
+end
+
+-- ESP
+local function RefreshESP()
+    for _, h in pairs(ESPObjects) do h:Destroy() end
+    table.clear(ESPObjects)
+
+    if not Settings.ESP then return end
+
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= Player and p.Character then
+            local h = Instance.new("Highlight")
+            h.Adornee = p.Character
+            h.FillColor = Color3.new(1, 1, 1)
+            h.OutlineColor = Color3.new(0, 0, 0)
+            h.FillTransparency = 0.65
+            h.Parent = p.Character
+            ESPObjects[p] = h
+        end
+    end
+end
+
+-- FULLBRIGHT
+local oldLighting
+
+local function ToggleFullbright()
+    Settings.Fullbright = not Settings.Fullbright
+
+    if Settings.Fullbright then
+        oldLighting = {
+            Lighting.Brightness,
+            Lighting.ClockTime,
+            Lighting.GlobalShadows,
+            Lighting.Ambient,
+            Lighting.OutdoorAmbient
+        }
+
+        Lighting.Brightness = 3
+        Lighting.ClockTime = 14
+        Lighting.GlobalShadows = false
+        Lighting.Ambient = Color3.new(1, 1, 1)
+        Lighting.OutdoorAmbient = Color3.new(1, 1, 1)
+    elseif oldLighting then
+        Lighting.Brightness = oldLighting[1]
+        Lighting.ClockTime = oldLighting[2]
+        Lighting.GlobalShadows = oldLighting[3]
+        Lighting.Ambient = oldLighting[4]
+        Lighting.OutdoorAmbient = oldLighting[5]
+    end
+end
+
+-- TABS
+local function ShowTab(name)
+    Clear()
+
+    if name == "HOME" then
+        Label("WELCOME TO BEN'S & FLEX")
+        Label("V4  /  CLIENT DASHBOARD")
+        Button("Refresh Character", GetCharacter)
+        Button("Reset Character", function()
+            GetCharacter()
+            Humanoid.Health = 0
+        end)
+
+    elseif name == "PLAYER" then
+        Label("MOVEMENT")
+        Button("Speed 16", function() SetSpeed(16) end)
+        Button("Speed 32", function() SetSpeed(32) end)
+        Button("Speed 50", function() SetSpeed(50) end)
+        Button("Jump 50", function() SetJump(50) end)
+        Button("Jump 100", function() SetJump(100) end)
+        Button("Toggle Flight", StartFlight)
+        Button("Stop Flight", StopFlight)
+
+    elseif name == "WATCH" then
+        Label("SELECT PLAYER TO WATCH")
+
+        for _, target in ipairs(Players:GetPlayers()) do
+            if target ~= Player then
+                Button(target.DisplayName .. "  @" .. target.Name, function()
+                    SelectedPlayer = target
+                    ShowTab("WATCH")
+                    Label("Selected: " .. target.Name)
+                end)
+            end
+        end
+
+        Label("Selected: " ..
+            (SelectedPlayer and SelectedPlayer.Name or "None"))
+
+        Button("WATCH SELECTED", function()
+            if SelectedPlayer then WatchTarget(SelectedPlayer) end
+        end)
+
+        Button("STOP WATCHING", StopWatch)
+
+    elseif name == "TELEPORT" then
+        Label("SELECT PLAYER IN WATCH TAB")
+        Label("Target: " ..
+            (SelectedPlayer and SelectedPlayer.Name or "None"))
+
+        Button("TELEPORT WITH ANIMATION", function()
+            if SelectedPlayer then
+                TeleportTo(SelectedPlayer)
+            end
+        end)
+
+    elseif name == "VISUALS" then
+        Button("Toggle ESP", function()
+            Settings.ESP = not Settings.ESP
+            RefreshESP()
+        end)
+
+        Button("Toggle Fullbright", ToggleFullbright)
+
+        Button("FOV 70", function()
+            workspace.CurrentCamera.FieldOfView = 70
+        end)
+
+        Button("FOV 90", function()
+            workspace.CurrentCamera.FieldOfView = 90
+        end)
+
+        Button("FOV 110", function()
+            workspace.CurrentCamera.FieldOfView = 110
+        end)
+
+    elseif name == "CHECKPOINTS" then
+        Label("LOCAL CHECKPOINTS")
+        Button("Add Checkpoint", AddCheckpoint)
+
+        Button("Teleport to Last", function()
+            local cp = Checkpoints[#Checkpoints]
+            if cp then
+                GetCharacter()
+                Root.CFrame = CFrame.new(cp.Position + Vector3.new(0, 3, 0))
+            end
+        end)
+
+        Button("Delete All", DeleteCheckpoints)
+        Label("Saved: " .. #Checkpoints)
+
+    elseif name == "SETTINGS" then
+        Label("SETTINGS")
+        Button("Reset Speed", function() SetSpeed(16) end)
+        Button("Reset Jump", function() SetJump(50) end)
+        Button("Stop Flight", StopFlight)
+        Button("Stop Watching", StopWatch)
+        Button("Delete Checkpoints", DeleteCheckpoints)
+        Label("Immortality requires server-side handling.")
+    end
+end
+
+local TabNames = {
+    "HOME", "PLAYER", "WATCH", "TELEPORT",
+    "VISUALS", "CHECKPOINTS", "SETTINGS"
+}
+
+for _, name in ipairs(TabNames) do
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.fromOffset(67, 26)
+    b.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+    b.Text = name
+    b.TextColor3 = Color3.new(1, 1, 1)
+    b.TextSize = 9
+    b.Font = Enum.Font.GothamBold
+    b.Parent = Tabs
+
+    b.MouseButton1Click:Connect(function()
+        ShowTab(name)
+    end)
+end
+
+Gui.Destroying:Connect(function()
+    StopFlight()
+    StopWatch()
+    DeleteCheckpoints()
+    for _, h in pairs(ESPObjects) do h:Destroy() end
+end)
+
+ShowTab("HOME")
+print("BEN'S & FLEX V4 LOADED")
